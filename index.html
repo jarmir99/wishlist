@@ -53,6 +53,11 @@ button:disabled{opacity:.55;cursor:default}
 .empty,.status{grid-column:1/-1;text-align:center;color:var(--mute);padding:40px 16px;border:2px dashed var(--line);border-radius:16px}
 .foot{color:var(--mute);font-size:13px;margin-top:30px;overflow-wrap:anywhere}
 .foot code{user-select:all;background:var(--kraft);color:var(--kink);padding:2px 6px;border-radius:6px}
+.adm{margin-top:14px}.adm form{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;max-width:420px;background:none;padding:0}
+.adm input{flex:1 1 180px;background:var(--field);color:var(--ink);border-color:var(--line)}
+.link{background:none;color:var(--mute);padding:0;min-height:32px;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.admM{font-size:14px;color:var(--mute);margin:6px 0 0;min-height:20px}
+.adminbar{background:var(--fir);color:var(--bg);border-radius:12px;padding:10px 14px;margin:0 0 20px;font-weight:600}
 @media(max-width:860px){form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}form .b{grid-column:1/-1}form button{width:100%}}
 @media(max-width:600px){form{grid-template-columns:minmax(0,1fr)}.tools input{max-width:none}.board{grid-template-columns:minmax(0,1fr)}}
 @media(prefers-reduced-motion:reduce){.tag{transition:none}}
@@ -93,8 +98,17 @@ button:disabled{opacity:.55;cursor:default}
       <h2 id="count">Бирки</h2>
       <input id="q" type="search" placeholder="Найти по имени или подарку" aria-label="Поиск">
     </div>
+    <div class="adminbar" id="admBar" hidden>Режим админа: можно удалять любые пожелания.</div>
     <div class="board" id="board"><div class="status">Загружаю список…</div></div>
     <p class="foot" id="foot">Свои пожелания можно удалить крестиком — с того же телефона или компьютера, с которого вы их добавили.</p>
+    <div class="adm">
+      <button type="button" class="link" id="admT">Вход для админа</button>
+      <form id="admF" hidden autocomplete="off">
+        <input id="admC" type="password" maxlength="60" placeholder="Код админа" aria-label="Код админа">
+        <button type="submit" id="admB">Войти</button>
+      </form>
+      <p class="admM" id="admM" role="status"></p>
+    </div>
   </div>
 </main>
 
@@ -108,15 +122,13 @@ const firebaseConfig = {
   messagingSenderId: "242309424935",
   appId: "1:242309424935:web:b9112a2e8c5819c428ab02"
 };
-/* Необязательно: ваш код владельца (шаг 6 инструкции) — тогда вы сможете удалять любые записи */
-const OWNER_CODE = "";
 /* ===== конец настроек ===== */
 
 const V = '10.12.2';
 const $ = s => document.querySelector(s);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const f = $('#f'), nm = $('#nm'), url = $('#url'), note = $('#note'), add = $('#add'), msg = $('#msg'), board = $('#board'), q = $('#q');
-let me = null, wishes = [], busy = false, fs = null, col = null;
+let me = null, wishes = [], busy = false, fs = null, col = null, db = null, isAdmin = false;
 
 try { nm.value = localStorage.getItem('wl-name') || ''; } catch (e) {}
 const say = t => { msg.textContent = t; };
@@ -153,7 +165,7 @@ function render() {
     <ul>${g.items.map(i => `<li><div>
       ${/^https:\/\//i.test(i.url) ? `<a href="${esc(i.url)}" target="_blank" rel="noopener noreferrer">${esc(i.note || host(i.url) || 'Ссылка')}</a>` : esc(i.note || 'Ссылка')}
       ${i.note ? `<span class="host">${esc(host(i.url))}</span>` : ''}
-    </div>${(i.uid === me || (OWNER_CODE && me === OWNER_CODE)) ? `<button class="del" type="button" data-id="${esc(i.id)}" aria-label="Удалить">×</button>` : ''}</li>`).join('')}</ul>
+    </div>${(i.uid === me || isAdmin) ? `<button class="del" type="button" data-id="${esc(i.id)}" aria-label="Удалить">×</button>` : ''}</li>`).join('')}</ul>
   </article>`).join('');
 }
 
@@ -175,12 +187,12 @@ async function start() {
   ]);
   const app = initializeApp(firebaseConfig);
   const auth = A.getAuth(app);
-  fs = F; const db = F.getFirestore(app); col = F.collection(db, 'wishes');
+  fs = F; db = F.getFirestore(app); col = F.collection(db, 'wishes');
 
   A.onAuthStateChanged(auth, u => {
     me = u ? u.uid : null;
     add.disabled = !me;
-    if (me) { say(''); if (location.hash === '#admin') $('#foot').innerHTML = 'Ваш код владельца: <code>' + esc(me) + '</code> — вставьте его в правила Firestore вместо ВАШ_КОД.'; }
+    if (me) { say(''); checkAdmin(); }
     render();
   });
   A.signInAnonymously(auth).catch(e => { console.error(e); say('Не удалось войти анонимно: включите «Anonymous» в Firebase → Authentication.'); });
@@ -209,6 +221,36 @@ async function start() {
     finally { busy = false; add.disabled = !me; }
   });
 }
+
+function setAdmin(v) {
+  isAdmin = v;
+  $('#admBar').hidden = !v;
+  $('#admF').hidden = true;
+  $('#admT').textContent = v ? 'Выйти из режима админа' : 'Вход для админа';
+  render();
+}
+async function checkAdmin() {
+  try { const d = await fs.getDoc(fs.doc(db, 'admins', me)); setAdmin(d.exists()); } catch (e) { setAdmin(false); }
+}
+$('#admT').addEventListener('click', async () => {
+  if (isAdmin) {
+    try { await fs.deleteDoc(fs.doc(db, 'admins', me)); } catch (e) {}
+    setAdmin(false); $('#admM').textContent = 'Вы вышли из режима админа.'; return;
+  }
+  $('#admF').hidden = !$('#admF').hidden; $('#admM').textContent = '';
+  if (!$('#admF').hidden) $('#admC').focus();
+});
+$('#admF').addEventListener('submit', async e => {
+  e.preventDefault();
+  const code = $('#admC').value.trim();
+  if (!code || !fs || !me) { $('#admM').textContent = 'Сайт ещё не подключился, подождите пару секунд.'; return; }
+  $('#admB').disabled = true;
+  try {
+    await fs.setDoc(fs.doc(db, 'admins', me), { code });
+    $('#admC').value = ''; setAdmin(true); $('#admM').textContent = 'Готово, вы админ на этом устройстве.';
+  } catch (err) { console.error(err); $('#admM').textContent = 'Неверный код.'; }
+  finally { $('#admB').disabled = false; }
+});
 
 board.addEventListener('click', async e => {
   const b = e.target.closest('.del'); if (!b || !fs || busy) return;
