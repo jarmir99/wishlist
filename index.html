@@ -68,9 +68,9 @@ button:disabled{opacity:.55;cursor:default}
 <header class="band">
   <div class="wrap">
     <h1>Общий вишлист</h1>
-    <p class="lead">Подпишите своё имя и вставьте ссылку на то, что хотите получить. У каждого одна бирка и одно пожелание. Все бирки видны всем, кто открыл эту страницу.</p>
+    <p class="lead">Напишите своё имя и фамилию и вставьте ссылку на то, что хотите получить. Участвовать могут только те, кто есть в списке. У каждого одна бирка и одно пожелание.</p>
     <form id="f" autocomplete="off">
-      <div><label for="nm">Ваше имя</label><input id="nm" maxlength="40" placeholder="Например, Маша" required></div>
+      <div><label for="nm">Имя и фамилия</label><input id="nm" maxlength="60" placeholder="Например, Вова Абанов" autocapitalize="words" required></div>
       <div><label for="url">Ссылка на подарок</label><input id="url" inputmode="url" maxlength="600" placeholder="Вставьте ссылку: https://…" required></div>
       <div><label for="note">Что это (необязательно)</label><input id="note" maxlength="120" placeholder="Наушники, размер M, синий цвет…"></div>
       <div class="b"><button id="add" type="submit" disabled>Добавить</button></div>
@@ -137,6 +137,26 @@ const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } ca
 const rot = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 7) - 3) * 0.6; };
 const key = n => n.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
 const cleanName = n => { n = n.trim().replace(/\s+/g, ' ').replace(/\//g, ''); return n ? n[0].toLocaleUpperCase('ru') + n.slice(1) : ''; };
+const ALIASES = {"кирилл": ["Кирилл"], "кирюша": ["Кирилл"], "кирюха": ["Кирилл"], "киря": ["Кирилл"], "кирюшка": ["Кирилл"], "сергей": ["Сергей"], "сережа": ["Сергей"], "серега": ["Сергей"], "серж": ["Сергей"], "серый": ["Сергей"], "артем": ["Артём"], "тема": ["Артём"], "артемка": ["Артём"], "темыч": ["Артём"], "яромир": ["Яромир"], "ярик": ["Яромир"], "яромирчик": ["Яромир"], "яра": ["Яромир"], "вова": ["Вова"], "владимир": ["Вова"], "володя": ["Вова"], "вовка": ["Вова"], "вован": ["Вова"], "вовчик": ["Вова"], "влад": ["Вова"], "роман": ["Роман"], "рома": ["Роман"], "ромка": ["Роман"], "ромчик": ["Роман"], "ромашка": ["Роман"], "аксинья": ["Аксинья"], "аксиния": ["Аксинья"], "аксюша": ["Аксинья"], "ксюша": ["Аксинья", "Ксения"], "ксюня": ["Аксинья", "Ксения"], "зоя": ["Зоя"], "зойка": ["Зоя"], "зоечка": ["Зоя"], "амалия": ["Амалия"], "амаля": ["Амалия"], "амалька": ["Амалия"], "мали": ["Амалия"], "анна": ["Анна"], "аня": ["Анна"], "анюта": ["Анна"], "анечка": ["Анна"], "анька": ["Анна"], "нюра": ["Анна"], "маша": ["Маша"], "мария": ["Маша"], "маня": ["Маша"], "машенька": ["Маша"], "мариша": ["Маша"], "машка": ["Маша"], "настя": ["Настя"], "анастасия": ["Настя"], "настюша": ["Настя"], "настенька": ["Настя"], "ася": ["Настя"], "стася": ["Настя"], "настена": ["Настя"], "алиса": ["Алиса"], "алиска": ["Алиса"], "алисочка": ["Алиса"], "варя": ["Варя"], "варвара": ["Варя"], "варюша": ["Варя"], "варька": ["Варя"], "александр": ["Александр"], "саша": ["Александр"], "саня": ["Александр"], "санек": ["Александр"], "шура": ["Александр"], "алекс": ["Александр"], "ксения": ["Ксения"], "ксеня": ["Ксения"], "игорь": ["Игорь"], "игорек": ["Игорь"], "гоша": ["Игорь", "Георгий"], "михаил": ["Михаил"], "миша": ["Михаил"], "мишаня": ["Михаил"], "мишка": ["Михаил"], "илья": ["Илья"], "илюша": ["Илья"], "илюха": ["Илья"], "стефания": ["Стефания"], "стеша": ["Стефания"], "стефа": ["Стефания"], "стефаня": ["Стефания"], "георгий": ["Георгий"], "жора": ["Георгий"], "гера": ["Георгий"], "матвей": ["Матвей"], "матвейка": ["Матвей"], "мотя": ["Матвей"], "матюша": ["Матвей"]};
+const ALLOWED = new Set(["9b7cd6c1fd0f6ccf57d9e487bd45fa936e8e0c00d42d8f44081f9a34b8cd6511", "5846f28911451ee61143a0c25b108a744498ca7cd24811eed676bfe2898c8210", "96b4dcd48be678d9ccb1670a6583e7b075a0c70b27509b68fd3aa9d90963cf52", "a4a65114213426f683ede338c4a329b3d0936ed9034629a222ecd36fb1975d96", "fbc01c79dd61e75fb1c6052fb4cf9f9ead48f02fdeea0180972deadea807bd50", "da612b5b1cbde3dc0a5e46dbdb7081e3754140b1b3826dfef9b6eeece4a36626", "9b7a950561237dc9cfaecc68b231547273c55aad886698a3a551ebddd5302600", "1807a6ac6bd51464885e592f06962646a1eac05b2cb37e0ccff1b5e33b345636", "1bfe88c9e07b5ee79848308c95be064026d17ddcdb530860fc471fe447e3c41f", "304500b44f48dab761a5c9b23af32f82b3006d2300e0adf107a7ff3e341fd42f", "92a0e5653606921a54e49c5ba8f521678076b715dcaf78dc2b4bc0e1a63c78c9", "45f6b9aa2889ace85d4c524b6ba77fe5121008c8046454ca1db18b68c21d2a90", "a4523a3017da4cfd4217f4990c45564ee69370ad08c54422bbde12dbc2c1ec29", "723b65a9b5b947dcb4c2bbac82dd0fec5e5127bc0f3d91c5c533ff4af9d70e5e", "86fd77fd2531709406fd06a7105b0425d39f1ec116b8a6db77c06fcd3e7ab02d", "f38ff9c8a1f5db2222fcfb8d66fd26c20563e3869648577d4524390365df01dd", "057be5b8cf7db2beeac327a54576db36fd1c84fb548301d48528c72cf1fa85af", "1e19509056e0bddd4daec122264487e9a9e21c2644c4f43f38c4a2d53b770234", "b1de386e25bba9dc49e40a716d656f0150b68e918f32b511af9a256a2f393c83", "912069efcee416e915096fa43110dff2c7da60d1ffd6d2b7d693805aac211db2", "6118ebbfb4e120c0e292e13bbf807a7816c2624772d503000ec26c1e63f1da97", "7941c3c3a06e0f566e281db3b981076af4cb3c9b3a649b14c39a308f727c5adc", "fd65e3c279407816085b1190b0496b01cacdc5fbbe4e1361f0f62712204af6df", "8d2b36b787187f81c333c90b731cbd683bd531830652743335b927f2e5525c9a"]);
+const nrm = x => x.toLowerCase().replace(/ё/g, 'е').trim();
+async function sha(t) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('tayniysanta:' + t));
+  return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+async function resolvePerson(input) {
+  const parts = nrm(input).replace(/[^a-zа-я\s-]/g, ' ').split(/\s+/).filter(Boolean);
+  if (parts.length < 2) return null;
+  const tries = [[parts[0], parts[parts.length - 1]], [parts[parts.length - 1], parts[0]]];
+  if (parts.length > 2) tries.push([parts[0], parts[1]], [parts[1], parts[0]]);
+  for (const [f, l] of tries) {
+    for (const canon of (ALIASES[f] || [])) {
+      const h = await sha(nrm(canon) + ' ' + l);
+      if (ALLOWED.has(h)) return { hash: h, display: canon + ' ' + l[0].toLocaleUpperCase('ru') + '.' };
+    }
+  }
+  return null;
+}
 function formState() {
   if (!me) return;
   const mine = wishes.find(w => w.uid === me);
@@ -217,20 +237,22 @@ async function start() {
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (!me || busy) return;
-    const name = cleanName(nm.value).slice(0, 40), u = normUrl(url.value), n = note.value.trim().slice(0, 120);
-    if (!name) { say('Напишите своё имя.'); nm.focus(); return; }
+    const u = normUrl(url.value), n = note.value.trim().slice(0, 120);
+    if (!nm.value.trim()) { say('Напишите имя и фамилию.'); nm.focus(); return; }
     if (wishes.some(w => w.uid === me)) { formState(); return; }
-    if (wishes.some(w => key(w.name) === key(name))) { say('Имя «' + name + '» уже занято. Добавьте фамилию или первую букву фамилии.'); nm.focus(); return; }
+    const person = await resolvePerson(nm.value);
+    if (!person) { say('Не нашёл вас в списке участников. Проверьте, что написали и имя, и фамилию, например «Вова Абанов».'); nm.focus(); return; }
+    const name = person.display;
+    if (wishes.some(w => w.key === person.hash)) { say(name + ' уже добавил(а) пожелание. Если это не вы, напишите организатору.'); return; }
     if (!u) { say('Ссылка выглядит неправильно. Скопируйте её из адресной строки магазина.'); url.focus(); return; }
     busy = true; add.disabled = true;
     try {
       const b = F.writeBatch(db);
-      b.set(F.doc(db, 'names', name), { uid: me });
-      b.set(F.doc(db, 'wishes', me), { name, key: name, url: u, note: n, uid: me, created: F.serverTimestamp() });
+      b.set(F.doc(db, 'names', person.hash), { uid: me });
+      b.set(F.doc(db, 'wishes', me), { name, key: person.hash, url: u, note: n, uid: me, created: F.serverTimestamp() });
       await b.commit();
-      try { localStorage.setItem('wl-name', name); } catch (e) {}
-      nm.value = name; url.value = ''; note.value = ''; say('Добавлено! Ваша бирка — первая в списке.');
-    } catch (err) { console.error(err); say('Не получилось сохранить. Возможно, это имя уже занято или у вас уже есть пожелание.'); }
+      try { localStorage.setItem('wl-name', nm.value.trim()); } catch (e) {} url.value = ''; note.value = ''; say('Добавлено! Ваша бирка — первая в списке.');
+    } catch (err) { console.error(err); say('Не получилось сохранить. Возможно, этот участник уже добавил пожелание или у вас уже есть пожелание.'); }
     finally { busy = false; add.disabled = !me; formState(); }
   });
 }
