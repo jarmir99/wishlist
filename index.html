@@ -67,7 +67,7 @@ button:disabled{opacity:.55;cursor:default}
 <header class="band">
   <div class="wrap">
     <h1>Общий вишлист</h1>
-    <p class="lead">Подпишите своё имя и вставьте ссылку на то, что хотите получить. Все бирки видны всем, кто открыл эту страницу.</p>
+    <p class="lead">Подпишите своё имя и вставьте ссылку на то, что хотите получить. У каждого одна бирка и одно пожелание. Все бирки видны всем, кто открыл эту страницу.</p>
     <form id="f" autocomplete="off">
       <div><label for="nm">Ваше имя</label><input id="nm" maxlength="40" placeholder="Например, Маша" required></div>
       <div><label for="url">Ссылка на подарок</label><input id="url" inputmode="url" maxlength="600" placeholder="Вставьте ссылку: https://…" required></div>
@@ -90,7 +90,7 @@ button:disabled{opacity:.55;cursor:default}
         <li>Откройте товар в магазине или приложении (Ozon, Wildberries, Яндекс Маркет и т. п.).</li>
         <li>На телефоне нажмите «Поделиться» → «Копировать ссылку». На компьютере выделите адрес в адресной строке и скопируйте.</li>
         <li>Вставьте в поле «Ссылка на подарок». Если вместе со ссылкой скопировался лишний текст, удалите всё, что стоит <b>до</b> <code>https://</code> (и после ссылки).</li>
-        <li>Напишите, что это, и нажмите «Добавить». Ваша бирка появится у всех.</li>
+        <li>Напишите, что это, и нажмите «Добавить». Ваша бирка появится у всех. Передумали — удалите её крестиком и добавьте новую.</li>
       </ol>
       <p class="ex">Пример: <del>Посмотрите, что я нашёл на Ozon:</del> <b>https://ozon.ru/t/AbC123</b><br>Если забудете удалить текст, сайт сам постарается найти ссылку.</p>
     </section>
@@ -100,7 +100,7 @@ button:disabled{opacity:.55;cursor:default}
     </div>
     <div class="adminbar" id="admBar" hidden>Режим админа: можно удалять любые пожелания.</div>
     <div class="board" id="board"><div class="status">Загружаю список…</div></div>
-    <p class="foot" id="foot">Свои пожелания можно удалить крестиком — с того же телефона или компьютера, с которого вы их добавили.</p>
+    <p class="foot" id="foot">Своё пожелание можно удалить крестиком — с того же телефона или компьютера, с которого вы его добавили.</p>
     <div class="adm">
       <button type="button" class="link" id="admT">Вход для админа</button>
       <form id="admF" hidden autocomplete="off">
@@ -135,6 +135,14 @@ const say = t => { msg.textContent = t; };
 const host = u => { try { return new URL(u).hostname.replace(/^www\./, ''); } catch (e) { return ''; } };
 const rot = s => { let h = 0; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) | 0; return ((Math.abs(h) % 7) - 3) * 0.6; };
 const key = n => n.trim().toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
+const cleanName = n => { n = n.trim().replace(/\s+/g, ' ').replace(/\//g, ''); return n ? n[0].toLocaleUpperCase('ru') + n.slice(1) : ''; };
+function formState() {
+  if (!me) return;
+  const mine = wishes.find(w => w.uid === me);
+  add.disabled = busy || !!mine;
+  if (mine) say('У вас уже есть пожелание. Чтобы добавить другое, сначала удалите своё крестиком.');
+  else if (msg.textContent.startsWith('У вас уже есть')) say('');
+}
 const normUrl = v => {
   v = v.trim();
   const m = v.match(/https?:\/\/[^\s<>"'«»]+/i);
@@ -193,7 +201,7 @@ async function start() {
     me = u ? u.uid : null;
     add.disabled = !me;
     if (me) { say(''); checkAdmin(); }
-    render();
+    render(); formState();
   });
   A.signInAnonymously(auth).catch(e => { console.error(e); say('Не удалось войти анонимно: включите «Anonymous» в Firebase → Authentication.'); });
 
@@ -201,24 +209,28 @@ async function start() {
     clearTimeout(timer);
     wishes = snap.docs.map(d => { const v = d.data() || {}; return {
       id: d.id, name: String(v.name || '').slice(0, 40), url: String(v.url || ''), note: String(v.note || '').slice(0, 120),
-      uid: String(v.uid || ''), t: v.created && v.created.toMillis ? v.created.toMillis() : Date.now() }; });
-    render();
+      uid: String(v.uid || ''), key: typeof v.key === 'string' ? v.key : '', t: v.created && v.created.toMillis ? v.created.toMillis() : Date.now() }; });
+    render(); formState();
   }, e => { clearTimeout(timer); console.error(e); board.innerHTML = '<div class="status">Не удалось загрузить список. Проверьте правила Firestore.</div>'; });
 
   f.addEventListener('submit', async e => {
     e.preventDefault();
     if (!me || busy) return;
-    const name = nm.value.trim().slice(0, 40), u = normUrl(url.value), n = note.value.trim().slice(0, 120);
+    const name = cleanName(nm.value).slice(0, 40), u = normUrl(url.value), n = note.value.trim().slice(0, 120);
     if (!name) { say('Напишите своё имя.'); nm.focus(); return; }
+    if (wishes.some(w => w.uid === me)) { formState(); return; }
+    if (wishes.some(w => key(w.name) === key(name))) { say('Имя «' + name + '» уже занято. Добавьте фамилию или первую букву фамилии.'); nm.focus(); return; }
     if (!u) { say('Ссылка выглядит неправильно. Скопируйте её из адресной строки магазина.'); url.focus(); return; }
-    if (wishes.filter(w => w.uid === me).length >= 30) { say('Можно не больше 30 пожеланий.'); return; }
     busy = true; add.disabled = true;
     try {
-      await F.addDoc(col, { name, url: u, note: n, uid: me, created: F.serverTimestamp() });
+      const b = F.writeBatch(db);
+      b.set(F.doc(db, 'names', name), { uid: me });
+      b.set(F.doc(db, 'wishes', me), { name, key: name, url: u, note: n, uid: me, created: F.serverTimestamp() });
+      await b.commit();
       try { localStorage.setItem('wl-name', name); } catch (e) {}
-      url.value = ''; note.value = ''; say('Добавлено! Ваша бирка — первая в списке.'); url.focus();
-    } catch (err) { console.error(err); say('Не получилось сохранить. Попробуйте ещё раз.'); }
-    finally { busy = false; add.disabled = !me; }
+      nm.value = name; url.value = ''; note.value = ''; say('Добавлено! Ваша бирка — первая в списке.');
+    } catch (err) { console.error(err); say('Не получилось сохранить. Возможно, это имя уже занято или у вас уже есть пожелание.'); }
+    finally { busy = false; add.disabled = !me; formState(); }
   });
 }
 
@@ -256,7 +268,15 @@ board.addEventListener('click', async e => {
   const b = e.target.closest('.del'); if (!b || !fs || busy) return;
   if (b.dataset.armed !== '1') { b.dataset.armed = '1'; b.textContent = '?'; b.setAttribute('aria-label', 'Нажмите ещё раз, чтобы удалить'); setTimeout(() => { if (b.isConnected) { b.dataset.armed = ''; b.textContent = '×'; } }, 2500); return; }
   busy = true;
-  try { await fs.deleteDoc(fs.doc(col, b.dataset.id)); say('Удалено.'); }
+  try {
+    const w = wishes.find(x => x.id === b.dataset.id);
+    if (w && w.key && w.id === w.uid) {
+      const bt = fs.writeBatch(db);
+      bt.delete(fs.doc(col, w.id)); bt.delete(fs.doc(db, 'names', w.key));
+      await bt.commit();
+    } else await fs.deleteDoc(fs.doc(col, b.dataset.id));
+    say('Удалено.'); formState();
+  }
   catch (err) { console.error(err); say('Не получилось удалить.'); }
   finally { busy = false; }
 });
